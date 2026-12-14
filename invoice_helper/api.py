@@ -1,12 +1,11 @@
 import json
 import re
 import unicodedata
-from datetime import datetime
 from difflib import SequenceMatcher
 
 import frappe
 from frappe.core.api.file import create_new_folder
-from frappe.utils import get_link_to_form
+from frappe.utils import get_link_to_form, now_datetime
 
 logger = frappe.logger("invoice_helper")
 logger.setLevel("INFO")
@@ -52,7 +51,7 @@ def get_year_month_folder() -> str:
 
 	Returns folder path like "Home/2025/11"
 	"""
-	now = datetime.now()
+	now = now_datetime()
 	year = str(now.year)
 	month = str(now.month).zfill(2)  # Pad with zero: 01, 02, ..., 12
 

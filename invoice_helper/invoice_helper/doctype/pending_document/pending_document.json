@@ -1,6 +1,6 @@
 {
   "actions": [],
-  "allow_import": 1,
+  "allow_import": 0,
   "autoname": "autoincrement",
   "creation": "2025-11-14 13:02:14.028401",
   "doctype": "DocType",
