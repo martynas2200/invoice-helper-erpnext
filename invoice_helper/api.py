@@ -762,8 +762,10 @@ def _log_pending_document_used(pending_document: str, purchase_invoice: str) -> 
 	)
 
 
-def _attach_pending_document_file(pending: "frappe.Document", purchase_invoice: str):
-	"""Copy the Pending Document's file onto the Purchase Invoice, if not there yet"""
+def _attach_pending_document_file(
+	pending: "frappe.Document", attached_to_doctype: str, attached_to_name: str
+):
+	"""Copy the Pending Document's file onto the target document, if not there yet"""
 	if not pending.get("file"):
 		return None
 
@@ -774,15 +776,15 @@ def _attach_pending_document_file(pending: "frappe.Document", purchase_invoice: 
 	existing = frappe.db.exists(
 		"File",
 		{
-			"attached_to_doctype": "Purchase Invoice",
-			"attached_to_name": purchase_invoice,
+			"attached_to_doctype": attached_to_doctype,
+			"attached_to_name": attached_to_name,
 			"file_url": file_doc.file_url,
 		},
 	)
 	if existing:
 		return frappe.get_doc("File", existing)
 
-	return file_doc.create_attachment_copy("Purchase Invoice", purchase_invoice)
+	return file_doc.create_attachment_copy(attached_to_doctype, attached_to_name)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -803,7 +805,7 @@ def attach_and_mark_pending_document_used(pending_document: str, purchase_invoic
 	pending.check_permission("write")
 	frappe.has_permission("Purchase Invoice", "read", doc=purchase_invoice, throw=True)
 
-	file_doc = _attach_pending_document_file(pending, purchase_invoice)
+	file_doc = _attach_pending_document_file(pending, "Purchase Invoice", purchase_invoice)
 
 	if not _pending_document_used_in(pending_document, purchase_invoice):
 		frappe.db.set_value("Pending Document", pending_document, "status", "Used")
@@ -819,4 +821,35 @@ def attach_and_mark_pending_document_used(pending_document: str, purchase_invoic
 		"purchase_invoice": purchase_invoice,
 		"status": frappe.db.get_value("Pending Document", pending_document, "status"),
 		"file": file_doc.as_dict() if file_doc else None,
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def move_pending_document_file(pending_document: str, document_type: str, document: str) -> dict:
+	"""Attach the Pending Document's file to another document and mark it Moved."""
+	if not pending_document or not document_type or not document:
+		frappe.throw(frappe._("A Pending Document and a target document are required"))
+
+	if not frappe.db.exists("DocType", document_type):
+		frappe.throw(frappe._("DocType {0} does not exist").format(document_type))
+
+	if not frappe.db.exists(document_type, document):
+		frappe.throw(frappe._("Document {0} {1} does not exist").format(document_type, document))
+
+	pending = frappe.get_doc("Pending Document", pending_document)
+	pending.check_permission("write")
+	frappe.has_permission(document_type, "read", doc=document, throw=True)
+
+	file_doc = _attach_pending_document_file(pending, document_type, document)
+	if not file_doc:
+		frappe.throw(frappe._("Pending Document {0} has no file attached").format(pending_document))
+
+	frappe.db.set_value("Pending Document", pending_document, "status", "Moved")
+
+	return {
+		"pending_document": pending_document,
+		"document_type": document_type,
+		"document": document,
+		"status": frappe.db.get_value("Pending Document", pending_document, "status"),
+		"file": file_doc.as_dict(),
 	}

@@ -32,17 +32,26 @@ invoice_helper.show_move_file_dialog = function (pending_document, pending_file)
         primary_action: async (values) => {
             if (!values?.document || !values?.document_type) return;
             d.hide();
-            const attachment = await invoice_helper.attach_pending_document_file(
-                pending_file,
-                values.document_type,
-                values.document
-            );
-            if (attachment) {
+            try {
+                const result = await frappe.xcall(
+                    "invoice_helper.api.move_pending_document_file",
+                    {
+                        pending_document,
+                        document_type: values.document_type,
+                        document: values.document,
+                    }
+                );
+                if (result?.file) {
+                    frappe.show_alert({
+                        message: __("File attached successfully"),
+                        indicator: "green",
+                    });
+                }
+            } catch (err) {
                 frappe.show_alert({
-                    message: __("File attached successfully"),
-                    indicator: "green",
+                    message: __("Could not attach file from Pending Document: {0}", [err || ""]),
+                    indicator: "orange",
                 });
-                frappe.db.set_value("Pending Document", pending_document, "status", "Moved");
             }
         },
     });
